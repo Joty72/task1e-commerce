@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Cart</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>body{font-family:Arial,Helvetica,sans-serif;padding:20px} img{width:60px;height:60px;object-fit:cover}</style>
+</head>
+<body>
+  <a href="/shop/index.html">Continue shopping</a>
+  <h1>Your Cart</h1>
+  <div id="items"></div>
+  <h3>Total: $<span id="total">0.00</span></h3>
+
+  <h2>Checkout</h2>
+  <form id="checkout">
+    <div><input name="name" placeholder="Name" required></div>
+    <div><input name="email" placeholder="Email" required></div>
+    <div><input name="address" placeholder="Address" required></div>
+    <button type="submit">Place Order</button>
+  </form>
+
+  <script>
+    async function load(){
+      const cart = JSON.parse(localStorage.getItem('cart')||'[]')
+      if(!cart.length){ document.getElementById('items').innerText='Cart is empty'; return }
+      const ids = cart.map(i=>i.product)
+      const products = await Promise.all(ids.map(id=>fetch('/api/products/'+id).then(r=>r.json()).then(d=>d.product)))
+      let total = 0
+      const container = document.getElementById('items')
+      container.innerHTML=''
+      cart.forEach(ci=>{
+        const p = products.find(x=>x._id===ci.product)
+        const div = document.createElement('div')
+        div.innerHTML = `<img src="${p.image||'https://via.placeholder.com/60'}"><strong>${p.name}</strong> x ${ci.quantity} - $${(p.price*ci.quantity).toFixed(2)}`
+        container.appendChild(div)
+        total += p.price*ci.quantity
+      })
+      document.getElementById('total').innerText = total.toFixed(2)
+    }
+
+    document.getElementById('checkout').addEventListener('submit', async (e)=>{
+      e.preventDefault()
+      const form = e.target
+      const customer = { name: form.name.value, email: form.email.value, address: form.address.value }
+      const cart = JSON.parse(localStorage.getItem('cart')||'[]')
+      const res = await fetch('/api/orders', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({items:cart, customer})})
+      if(res.ok){
+        const data = await res.json()
+        localStorage.removeItem('cart')
+        alert('Order placed! ID: '+data.order._id)
+        location.href = '/shop/index.html'
+      } else {
+        const err = await res.json()
+        alert('Error: '+ (err.message||'unknown'))
+      }
+    })
+
+    load()
+  </script>
+</body>
+</html>
